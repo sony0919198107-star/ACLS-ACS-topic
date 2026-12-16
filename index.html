@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="曾妍鳳">
-<link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant">
+<meta name="copyright" content="© 2026 曾妍鳳 版權所有，未經同意禁止重製、轉載或改作">
 <title>心電圖轉盤：導程與阻塞血管</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,7 +76,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .face.rear { transform: rotateY(180deg); }
 .face svg { width: 100%; height: 100%; display: block; }
-.beat { transform-box: fill-box; transform-origin: 50% 55%; animation: beat .9s ease-in-out infinite; }
+.beat { transform-box: fill-box; transform-origin: 50% 55%; animation: beat var(--hb, .9s) ease-in-out infinite; }
 @keyframes beat { 0% { transform: scale(1); } 12% { transform: scale(.955); } 24% { transform: scale(1); } 34% { transform: scale(.978); } 46%, 100% { transform: scale(1); } }
 .heart .art { fill: none; stroke: #FF8E78; stroke-width: 4.4; stroke-linecap: round; transition: stroke .3s, stroke-width .3s; }
 .heart .art.thin { stroke-width: 3; }
@@ -110,9 +110,40 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .cover { background: var(--panel2); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); }
 .cover b { color: var(--gold); font-size: 20px; display: block; margin-bottom: 4px; }
 footer { font-size: 12px; color: var(--muted); }
+/* 導程 ⇄ 血管 */
+.board { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.board[hidden], .layout[hidden] { display: none; }
+@media (max-width: 1000px) { .board { grid-template-columns: 1fr; } }
+.mcols { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(0, 1fr); align-items: start; }
+@media (max-width: 560px) { .mcols { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); } }
+.mlines { grid-column: 2; grid-row: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.mcol { display: flex; flex-direction: column; }
+.mcol .sec-label { margin-top: 0; }
+.mlist { display: flex; flex-direction: column; gap: 10px; }
+.mcard { text-align: left; border: 2px solid var(--line); background: var(--panel2); color: var(--ink); border-radius: 12px; padding: 10px 14px; cursor: pointer; font: inherit; transition: border-color .25s, background .25s, box-shadow .25s, opacity .25s; }
+.mcard .t { display: block; font: 700 17px var(--font-num); letter-spacing: .3px; }
+.mcard .s { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.mcard .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.mcard.on { background: var(--c); border-color: var(--c); color: #10141C; box-shadow: 0 0 18px var(--c); }
+.mcard.on .s { color: #10141C; opacity: .8; }
+.mcard.link { border-color: var(--c); box-shadow: 0 0 12px var(--c); }
+.mcard.dim { opacity: .4; }
+.mside { display: flex; flex-direction: column; gap: 14px; }
+.hslot { position: relative; width: min(100%, 380px); aspect-ratio: 1; align-self: center; }
+.hslot .core { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.match .tip { margin-top: 16px; }
+.topr { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.snd { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: 500 14px var(--font-body); padding: 7px 14px; border-radius: 10px; cursor: pointer; }
+.snd .ic { color: var(--muted); font-size: 16px; }
+.snd .bpm { font: 700 12px var(--font-num); color: var(--muted); border-left: 1px solid var(--line); padding-left: 8px; }
+.snd[aria-pressed="true"] { border-color: #FF2D55; color: var(--ink); }
+.snd[aria-pressed="true"] .ic { color: #FF2D55; animation: beat var(--hb, .9s) ease-in-out infinite; display: inline-block; }
+.pair { font-size: 22px; font-weight: 900; margin: 0 0 6px; line-height: 1.4; }
+.pair .arrow { color: var(--gold); padding: 0 6px; }
 .cc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
 .cc a { color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-weight: 700; letter-spacing: .5px; background: var(--panel); }
 .cc a:hover { border-color: var(--gold); }
+.cc-warn { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: #FFB3A8; border-left: 3px solid #FF5A4A; padding: 4px 10px; background: rgba(255, 90, 74, .08); border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .wheel, .wheel.spinning, .heart .art, .heart .region, .chip, .flipper { transition: none; } .beat, .heart .art.hot, .heart .region.on { animation: none; } }
 </style>
 </head>
@@ -121,7 +152,14 @@ footer { font-size: 12px; color: var(--muted); }
   <div class="top">
     <div>
       <h1>心電圖轉盤：導程與阻塞血管</h1>
-      <p class="sub">轉動外圈的梗塞部位對準指針，看哪些導程亮燈、哪一條血管阻塞</p>
+      <p class="sub" id="sub">轉動外圈的梗塞部位對準指針，看哪些導程亮燈、哪一條血管阻塞</p>
+    </div>
+    <div class="topr">
+    <button type="button" class="snd" id="snd" aria-pressed="false"><span class="ic" aria-hidden="true">♥</span><span id="sndt">心跳聲：關</span><span class="bpm" id="bpm">67 次/分</span></button>
+    <div class="modes" role="group" aria-label="模式">
+      <button type="button" id="m-wheel" aria-pressed="true">轉盤</button>
+      <button type="button" id="m-match" aria-pressed="false">導程 ⇄ 血管</button>
+    </div>
     </div>
   </div>
 
@@ -226,7 +264,22 @@ footer { font-size: 12px; color: var(--muted); }
     <section class="panel" id="info" aria-live="polite"></section>
   </div>
 
-  <footer>示意圖，供教學使用；冠狀動脈分布有個人差異（右優勢或左優勢），實際判讀需結合臨床。依 2025 ACC/AHA ACS 指引：下壁梗塞加做 V4R，懷疑後壁加做 V7–V9。<div class="cc"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a><span>© 2026 曾妍鳳｜本作品採用創用 CC「姓名標示－非商業性－相同方式分享 4.0 國際」授權條款</span></div></footer>
+  <div class="board" id="board" hidden>
+    <section class="panel match" aria-label="導程與血管對照">
+      <div class="mcols" id="mcols">
+        <div class="mcol"><p class="sec-label">導程（梗塞部位）</p><div id="mleads" class="mlist"></div></div>
+        <svg class="mlines" id="mlines" aria-hidden="true"></svg>
+        <div class="mcol"><p class="sec-label">阻塞血管</p><div id="marts" class="mlist"></div></div>
+      </div>
+      <p class="tip">點左邊的導程看是哪一條血管；點右邊的血管看會出現在哪些導程。虛線＝少數情況</p>
+    </section>
+    <section class="panel mside">
+      <div class="hslot" id="hslot"></div>
+      <div id="minfo" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <footer>示意圖，供教學使用；冠狀動脈分布有個人差異（右優勢或左優勢），實際判讀需結合臨床。依 2025 ACC/AHA ACS 指引：下壁梗塞加做 V4R，懷疑後壁加做 V7–V9。<p class="cc-warn">© 2026 曾妍鳳 版權所有，未經同意禁止重製、轉載或改作</p></footer>
 </div>
 
 <script>
@@ -332,6 +385,7 @@ footer { font-size: 12px; color: var(--muted); }
     });
     wheel.classList.toggle("hide-labels", !show);
     renderHeart(s, show);
+    setRate(s.id === "inf" || s.id === "rv");
     if (state.lastIdx !== i || state.lastShow !== show) { setView(show && s.view === "back" ? "back" : "front"); state.lastIdx = i; state.lastShow = show; }
     var el = document.getElementById("info"), h = "";
     if (show) {
@@ -371,6 +425,7 @@ footer { font-size: 12px; color: var(--muted); }
   document.getElementById("spin").addEventListener("click", spin);
   document.getElementById("flip").addEventListener("click", function () { setView(state.view === "back" ? "front" : "back"); });
   document.addEventListener("keydown", function (e) {
+    if (!document.getElementById("board").hidden) return;
     if (e.key === "ArrowLeft") turn(-1);
     else if (e.key === "ArrowRight") turn(1);
     else if (e.key === " " && e.target === document.body) { e.preventDefault(); spin(); }
@@ -403,6 +458,144 @@ footer { font-size: 12px; color: var(--muted); }
   wheel.addEventListener("pointerup", endDrag);
   wheel.addEventListener("pointercancel", endDrag);
 
+
+  // ---------- 導程 ⇄ 血管 ----------
+  var ART = [
+    { id: "lad-p", name: "近端 LAD", sub: "左前降支，第一對角支之前", color: "#FF5A4A", hot: ["lm", "lad-prox", "lad-mid", "lad-dist", "d1"], x: [231, 122] },
+    { id: "lad-m", name: "LAD 中段", sub: "左前降支", color: "#FF9F1C", hot: ["lad-mid", "lad-dist"], x: [240, 172] },
+    { id: "d1", name: "D1 對角支", sub: "LAD 的分支，供應高側壁", color: "#FFE14D", hot: ["d1"], x: [262, 176] },
+    { id: "lcx", name: "LCx 迴旋支", sub: "沿左房室溝往後", color: "#3DDC84", hot: ["lcx-prox", "lcx-dist", "om", "b-lcx", "b-pl"], x: [252, 110], xb: [80, 151] },
+    { id: "rca", name: "RCA", sub: "右冠狀動脈中段到 PDA", color: "#29B6F6", hot: ["rca-mid", "rca-dist", "b-rca", "b-pda"], x: [97, 168] },
+    { id: "rca-p", name: "近端 RCA", sub: "右心室支之前", color: "#A66BFF", hot: ["rca-prox", "rvm", "rca-mid", "rca-dist", "b-rca", "b-pda"], x: [134, 119] }
+  ];
+  var LINKS = [
+    ["ext", "lad-p", 1], ["ant", "lad-m", 1], ["lat", "lcx", 1], ["lat", "d1", 1],
+    ["inf", "rca", 1], ["inf", "lcx", 0], ["post", "lcx", 1], ["post", "rca", 0], ["rv", "rca-p", 1]
+  ];
+  var LEADTXT = { ext: "V1–V6、I、aVL", ant: "V1–V4", lat: "I、aVL、V5、V6", inf: "II、III、aVF", post: "V7–V9（V1–V3 鏡像）", rv: "V4R（＋II、III、aVF）" };
+  var M_ORDER = ["ext", "ant", "lat", "inf", "post", "rv"];
+  function sectById(id) { for (var k = 0; k < SECT.length; k++) if (SECT[k].id === id) return SECT[k]; }
+  function artById(id) { for (var k = 0; k < ART.length; k++) if (ART[k].id === id) return ART[k]; }
+  var msel = { side: "lead", id: "inf" };
+  var mleads = document.getElementById("mleads"), marts = document.getElementById("marts");
+  mleads.innerHTML = M_ORDER.map(function (id) { var s = sectById(id); return '<button type="button" class="mcard" data-side="lead" data-id="' + id + '" style="--c:' + s.color + '"><span class="t"><i class="dot" style="background:' + s.color + '"></i>' + LEADTXT[id] + '</span><span class="s">' + s.name + "</span></button>"; }).join("");
+  marts.innerHTML = ART.map(function (a) { return '<button type="button" class="mcard" data-side="art" data-id="' + a.id + '" style="--c:' + a.color + '"><span class="t"><i class="dot" style="background:' + a.color + '"></i>' + a.name + '</span><span class="s">' + a.sub + "</span></button>"; }).join("");
+  document.getElementById("mcols").addEventListener("click", function (e) {
+    var b = e.target.closest(".mcard"); if (!b) return;
+    msel = { side: b.getAttribute("data-side"), id: b.getAttribute("data-id") }; renderMatch();
+  });
+  function linked() {
+    return LINKS.filter(function (l) { return msel.side === "lead" ? l[0] === msel.id : l[1] === msel.id; });
+  }
+  function drawLines() {
+    var svgL = document.getElementById("mlines"), box = svgL.getBoundingClientRect(), out = "", act = linked();
+    LINKS.forEach(function (l) {
+      var a = mleads.querySelector('[data-id="' + l[0] + '"]').getBoundingClientRect();
+      var b = marts.querySelector('[data-id="' + l[1] + '"]').getBoundingClientRect();
+      var y1 = a.top + a.height / 2 - box.top, y2 = b.top + b.height / 2 - box.top, w = box.width;
+      var on = act.indexOf(l) >= 0, col = msel.side === "lead" ? sectById(l[0]).color : artById(l[1]).color;
+      out += '<path d="M-2 ' + y1.toFixed(1) + " C" + (w * .5).toFixed(1) + " " + y1.toFixed(1) + " " + (w * .5).toFixed(1) + " " + y2.toFixed(1) + " " + (w + 2).toFixed(1) + " " + y2.toFixed(1) +
+        '" fill="none" stroke="' + (on ? col : "#2A3854") + '" stroke-width="' + (on ? 4 : 1.5) + '"' + (l[2] ? "" : ' stroke-dasharray="7 6"') + (on ? ' style="filter:drop-shadow(0 0 5px ' + col + ')"' : "") + "/>";
+    });
+    svgL.innerHTML = out;
+  }
+  function renderMatch() {
+    var act = linked(), ids = act.map(function (l) { return msel.side === "lead" ? l[1] : l[0]; });
+    document.querySelectorAll(".mcard").forEach(function (b) {
+      var side = b.getAttribute("data-side"), id = b.getAttribute("data-id");
+      var self = side === msel.side && id === msel.id, other = side !== msel.side && ids.indexOf(id) >= 0;
+      b.classList.toggle("on", self); b.classList.toggle("link", other); b.classList.toggle("dim", !self && !other);
+      b.setAttribute("aria-pressed", String(self));
+    });
+    drawLines();
+    var h = "", hs;
+    if (msel.side === "lead") {
+      var s = sectById(msel.id);
+      hs = s;
+      h += '<p class="region-tag" style="color:' + s.color + '">' + s.name + "</p>";
+      h += '<p class="pair">' + LEADTXT[s.id] + '<span class="arrow">⇄</span>' + act.map(function (l) { var a = artById(l[1]); return a.name + (l[2] ? "" : "（少數）"); }).join("、") + "</p>";
+      h += '<p class="artery" style="color:' + s.color + '">' + s.artery + "</p>";
+      h += '<ul class="pearls">' + s.pearls.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul>";
+    } else {
+      var a = artById(msel.id), regs = [], main = act.filter(function (l) { return l[2]; });
+      (main.length ? main : act).forEach(function (l) { sectById(l[0]).regions.forEach(function (r) { if (regs.indexOf(r) < 0) regs.push(r); }); });
+      var backOnly = act.every(function (l) { return sectById(l[0]).view === "back"; });
+      hs = { hot: a.hot, regions: regs, x: a.x, xb: a.xb || null, view: backOnly ? "back" : "front" };
+      h += '<p class="region-tag" style="color:' + a.color + '">阻塞血管</p>';
+      h += '<p class="pair">' + a.name + '<span class="arrow">⇄</span>' + act.map(function (l) { return LEADTXT[l[0]] + (l[2] ? "" : "（少數）"); }).join("；") + "</p>";
+      h += '<ul class="pearls">' + act.map(function (l) { var s = sectById(l[0]); return "<li><b style=\"color:" + s.color + "\">" + s.name + "</b>：" + LEADTXT[l[0]] + (l[2] ? "" : "（少數情況）") + "</li>"; }).join("") + "</ul>";
+    }
+    document.getElementById("minfo").innerHTML = h;
+    renderHeart(hs, true);
+    setRate(msel.side === "lead" ? (msel.id === "inf" || msel.id === "rv") : (msel.id === "rca" || msel.id === "rca-p"));
+    setView(hs.view === "back" ? "back" : "front");
+  }
+  window.addEventListener("resize", function () { if (!document.getElementById("board").hidden) drawLines(); });
+
+  var core = document.querySelector(".core"), dialEl = document.getElementById("dial"), pointerEl = dialEl.querySelector(".pointer");
+  function setTop(m) {
+    var match = m === "match";
+    document.getElementById("m-wheel").setAttribute("aria-pressed", String(!match));
+    document.getElementById("m-match").setAttribute("aria-pressed", String(match));
+    document.querySelector(".layout").hidden = match;
+    document.getElementById("board").hidden = !match;
+    document.getElementById("sub").textContent = match ? "點導程找血管，點血管找導程：雙向對照" : "轉動外圈的梗塞部位對準指針，看哪些導程亮燈、哪一條血管阻塞";
+    if (match) { document.getElementById("hslot").appendChild(core); renderMatch(); }
+    else { dialEl.insertBefore(core, pointerEl); state.lastIdx = -1; render(); }
+  }
+  document.getElementById("m-wheel").addEventListener("click", function () { setTop("wheel"); });
+  document.getElementById("m-match").addEventListener("click", function () { setTop("match"); });
+
+  // ---------- 心跳聲 ----------
+  var hb = { on: false, ctx: null, next: 0, timer: null, period: 0.9 };
+  function thump(t, f0, dur, vol) {
+    var c = hb.ctx, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = "sine"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t + dur);
+    lp.type = "lowpass"; lp.frequency.value = 400;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp); lp.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    var o2 = c.createOscillator(), g2 = c.createGain();
+    o2.type = "triangle"; o2.frequency.setValueAtTime(f0 * 2.6, t); o2.frequency.exponentialRampToValueAtTime(f0 * 1.5, t + dur);
+    g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.8);
+    o2.connect(g2); g2.connect(c.destination); o2.start(t); o2.stop(t + dur + 0.02);
+    var n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (var k = 0; k < n; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / n, 3);
+    var src = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
+    src.buffer = buf; nf.type = "lowpass"; nf.frequency.value = 120; ng.gain.value = vol * 0.5;
+    src.connect(nf); nf.connect(ng); ng.connect(c.destination); src.start(t);
+  }
+  function tick() {
+    while (hb.next < hb.ctx.currentTime + 0.15) {
+      thump(hb.next, 62, 0.16, 0.9);
+      thump(hb.next + hb.period * 0.34, 84, 0.11, 0.55);
+      hb.next += hb.period;
+    }
+  }
+  function restartBeat() {
+    document.querySelectorAll(".beat").forEach(function (el) { el.style.animation = "none"; void el.getBoundingClientRect(); el.style.animation = ""; });
+  }
+  function setRate(slow) {
+    var p = slow ? 1.07 : 0.9;
+    document.getElementById("bpm").textContent = (slow ? 56 : 67) + " 次/分";
+    if (p === hb.period) return;
+    hb.period = p;
+    document.documentElement.style.setProperty("--hb", p + "s");
+    restartBeat();
+    if (hb.on) hb.next = hb.ctx.currentTime + 0.05;
+  }
+  document.getElementById("snd").addEventListener("click", function () {
+    hb.on = !hb.on;
+    this.setAttribute("aria-pressed", String(hb.on));
+    document.getElementById("sndt").textContent = hb.on ? "心跳聲：開" : "心跳聲：關";
+    if (hb.on) {
+      if (!hb.ctx) hb.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      hb.ctx.resume();
+      hb.next = hb.ctx.currentTime + 0.05;
+      setTimeout(restartBeat, 50);
+      tick(); hb.timer = setInterval(tick, 25);
+    } else { clearInterval(hb.timer); }
+  });
+  document.addEventListener("visibilitychange", function () { if (hb.ctx && hb.on) { if (document.hidden) hb.ctx.suspend(); else { hb.ctx.resume(); hb.next = hb.ctx.currentTime + 0.05; restartBeat(); } } });
 
   applyRot(false);
   render();
