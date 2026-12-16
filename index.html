@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="曾妍鳳">
+<link rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant">
+<title>心電圖轉盤：導程與阻塞血管</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: 左：可轉動的部位轉盤（中心固定冠狀動脈示意圖，上方指針）｜右：導程亮燈＋血管與重點。單一深色主題，與 ACS 互動案例同系列 */
+:root {
+  --bg: #0D131E;
+  --panel: #151E2E;
+  --panel2: #1C2840;
+  --line: #2A3854;
+  --ink: #EEF2F7;
+  --muted: #9AA7BD;
+  --gold: #E8B44E;
+  --up: #FF3B30;
+  --down: #1E90FF;
+  --other: #FFB300;
+  --heart: #3A2A2C;
+  --heart-edge: #7A5A58;
+  --artery: #C99A93;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-num: "Oswald", "Noto Sans TC", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 18px 20px 36px; display: flex; flex-direction: column; gap: 16px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { margin: 0; font-size: 24px; font-weight: 900; text-wrap: balance; }
+.sub { margin: 0; color: var(--muted); font-size: 14px; }
+.modes { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.modes button { border: 0; background: transparent; color: var(--muted); font: 500 14px var(--font-body); padding: 7px 14px; border-radius: 7px; cursor: pointer; }
+.modes button[aria-pressed="true"] { background: var(--gold); color: #1A1406; font-weight: 700; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+
+/* 轉盤 */
+.stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.dial { position: relative; width: min(100%, 600px); aspect-ratio: 1; touch-action: none; user-select: none; }
+.wheel { position: absolute; inset: 0; cursor: grab; transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.wheel.dragging { cursor: grabbing; transition: none; }
+.wheel { pointer-events: none; }
+.wheel .sector path { pointer-events: auto; }
+.wheel.spinning { transition: transform 3.2s cubic-bezier(.12, .7, .1, 1); }
+.wheel svg, .core svg, .pointer svg { width: 100%; height: 100%; display: block; }
+.sector path { stroke: var(--bg); stroke-width: 3; }
+.sector text { fill: #10141C; font-family: var(--font-body); }
+.sector .nm { font-weight: 900; font-size: 22px; }
+.sector .ld { font-weight: 700; font-size: 14px; font-family: var(--font-num); letter-spacing: .5px; }
+.sector.on path { filter: brightness(1.12); }
+.sector.dim { opacity: .72; }
+.wheel.hide-labels .sector text { opacity: 0; }
+.core { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #1A1420 0%, #0A0F18 70%); border: 2px solid var(--line); overflow: hidden; pointer-events: none; }
+.pointer { position: absolute; left: 50%; top: -14px; width: 44px; height: 44px; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+.dial-ctrl { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.btn { border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font: 500 15px var(--font-body); padding: 8px 16px; border-radius: 10px; cursor: pointer; }
+.btn:hover { border-color: var(--gold); }
+.btn.primary { background: var(--gold); color: #1A1406; border-color: var(--gold); font-weight: 700; }
+.btn:disabled { opacity: .4; cursor: default; }
+.tip { font-size: 13px; color: var(--muted); margin: 0; text-align: center; }
+
+/* 心臟：立體光影、跳動、發光血管、正背面翻轉 */
+.core { perspective: 1200px; }
+.flipper { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, .7, .2, 1); }
+.flipper.back { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face.rear { transform: rotateY(180deg); }
+.face svg { width: 100%; height: 100%; display: block; }
+.beat { transform-box: fill-box; transform-origin: 50% 55%; animation: beat .9s ease-in-out infinite; }
+@keyframes beat { 0% { transform: scale(1); } 12% { transform: scale(.955); } 24% { transform: scale(1); } 34% { transform: scale(.978); } 46%, 100% { transform: scale(1); } }
+.heart .art { fill: none; stroke: #FF8E78; stroke-width: 4.4; stroke-linecap: round; transition: stroke .3s, stroke-width .3s; }
+.heart .art.thin { stroke-width: 3; }
+.heart .art.hot { stroke: #FFF06A; stroke-width: 6.5; animation: flash 1.1s ease-in-out infinite; }
+@keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.heart .region { fill: #7B3FD0; opacity: 0; transition: opacity .3s; mix-blend-mode: screen; }
+.heart .region.on { opacity: .55; animation: ischemia 1.8s ease-in-out infinite; }
+@keyframes ischemia { 0%, 100% { opacity: .55; } 50% { opacity: .32; } }
+.heart text { font: 700 15px var(--font-num); fill: #FFF1E6; paint-order: stroke; stroke: #1A0508; stroke-width: 3.5px; stroke-linejoin: round; }
+.heart text.cn { font: 700 14px var(--font-body); }
+.heart .x { stroke: #FFFFFF; stroke-width: 3.5; stroke-linecap: round; }
+.heart .xh { fill: #FF2D55; stroke: #FFFFFF; stroke-width: 2.5; }
+.view-tag { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--gold); background: rgba(10, 15, 24, .85); border: 1px solid var(--line); padding: 2px 10px; border-radius: 999px; pointer-events: none; z-index: 2; }
+
+/* 右側 */
+.region-tag { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; margin: 0 0 2px; }
+.region-name { font-size: 32px; font-weight: 900; margin: 0; }
+.artery { font-size: 20px; font-weight: 700; color: var(--up); margin: 2px 0 14px; }
+.sec-label { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: 1px; margin: 16px 0 8px; }
+.leads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.extra { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 8px; padding: 8px 0; text-align: center; font: 700 17px var(--font-num); color: #56637A; background: #0F1624; transition: background .3s, color .3s, border-color .3s; }
+.chip.up { background: var(--c); border-color: var(--c); color: #10141C; box-shadow: 0 0 16px var(--c); }
+.chip.down { background: #0F1624; border: 2px dashed var(--c); color: var(--c); }
+.chip.other { background: #0F1624; border: 2px dashed var(--c); color: var(--c); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.pearls { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pearls li { background: var(--panel2); border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; font-size: 15px; }
+.cover { background: var(--panel2); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); }
+.cover b { color: var(--gold); font-size: 20px; display: block; margin-bottom: 4px; }
+footer { font-size: 12px; color: var(--muted); }
+.cc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.cc a { color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-weight: 700; letter-spacing: .5px; background: var(--panel); }
+.cc a:hover { border-color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .wheel, .wheel.spinning, .heart .art, .heart .region, .chip, .flipper { transition: none; } .beat, .heart .art.hot, .heart .region.on { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>心電圖轉盤：導程與阻塞血管</h1>
+      <p class="sub">轉動外圈的梗塞部位對準指針，看哪些導程亮燈、哪一條血管阻塞</p>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="panel stage" aria-label="部位轉盤">
+      <div class="dial" id="dial">
+        <div class="wheel" id="wheel"><svg viewBox="-300 -300 600 600" id="wsvg" role="img" aria-label="六個梗塞部位組成的轉盤"></svg></div>
+        <div class="core heart"><div class="flipper" id="flipper"><div class="face front"><svg viewBox="-50 -45 460 480" role="img" aria-label="心臟正面：冠狀動脈與阻塞位置"><defs>
+<radialGradient id="bodyF" cx="34%" cy="28%" r="85%"><stop offset="0" stop-color="#F08A78"/><stop offset=".25" stop-color="#D2504A"/><stop offset=".6" stop-color="#9C2633"/><stop offset="1" stop-color="#4A0E1C"/></radialGradient>
+<radialGradient id="atrF" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#F29A88"/><stop offset=".55" stop-color="#C04D4E"/><stop offset="1" stop-color="#6A1A28"/></radialGradient>
+<radialGradient id="shadeF" cx="70%" cy="88%" r="60%"><stop offset="0" stop-color="#22040C" stop-opacity=".75"/><stop offset="1" stop-color="#22040C" stop-opacity="0"/></radialGradient>
+<filter id="glowF" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="softF"><feGaussianBlur stdDeviation="8"/></filter>
+<filter id="blurF"><feGaussianBlur stdDeviation="3.2"/></filter>
+<filter id="rimF"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<ellipse cx="200" cy="372" rx="120" ry="18" fill="#000" opacity=".35" filter="url(#softF)"/>
+<g class="beat">
+<path d="M112,4 L118,122" fill="none" stroke="#162048" stroke-width="31" stroke-linecap="butt" stroke-linejoin="round"/><path d="M112,4 L118,122" fill="none" stroke="#3E5299" stroke-width="26" stroke-linecap="butt" stroke-linejoin="round"/><path d="M112,4 L118,122" fill="none" stroke="#93A6E6" stroke-width="7.3" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-4.7,-3.1)"/><ellipse cx="112" cy="4" rx="13" ry="5" fill="#26346E" stroke="#162048" stroke-width="2"/>
+<path d="M108,290 L104,380" fill="none" stroke="#162048" stroke-width="29" stroke-linecap="butt" stroke-linejoin="round"/><path d="M108,290 L104,380" fill="none" stroke="#3E5299" stroke-width="24" stroke-linecap="butt" stroke-linejoin="round"/><path d="M108,290 L104,380" fill="none" stroke="#93A6E6" stroke-width="6.7" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-4.3,-2.9)"/>
+<path d="M196,-6 L194,-38" fill="none" stroke="#4A0D16" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M196,-6 L194,-38" fill="none" stroke="#C8343C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M196,-6 L194,-38" fill="none" stroke="#FF9A8A" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.2,-1.4)"/><path d="M220,-10 L222,-40" fill="none" stroke="#4A0D16" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M220,-10 L222,-40" fill="none" stroke="#C8343C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M220,-10 L222,-40" fill="none" stroke="#FF9A8A" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.0,-1.3)"/><path d="M244,-2 L254,-32" fill="none" stroke="#4A0D16" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M244,-2 L254,-32" fill="none" stroke="#C8343C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M244,-2 L254,-32" fill="none" stroke="#FF9A8A" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.0,-1.3)"/>
+<path d="M176,132 C168,80 168,30 205,8 C240,-10 276,6 284,40 L288,96" fill="none" stroke="#4A0D16" stroke-width="41" stroke-linecap="butt" stroke-linejoin="round"/><path d="M176,132 C168,80 168,30 205,8 C240,-10 276,6 284,40 L288,96" fill="none" stroke="#C8343C" stroke-width="36" stroke-linecap="butt" stroke-linejoin="round"/><path d="M176,132 C168,80 168,30 205,8 C240,-10 276,6 284,40 L288,96" fill="none" stroke="#FF9A8A" stroke-width="10.1" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-6.5,-4.3)"/>
+<path d="M140,104 Q86,96 70,146 Q66,190 104,204 Q136,200 152,170 Q164,134 140,104 Z" fill="url(#atrF)" stroke="#2A0610" stroke-width="2"/>
+<path d="M92,132 Q110,122 128,130 M86,156 Q104,148 124,156 M92,180 Q108,172 128,180" fill="none" stroke="#6A1A28" stroke-width="1.6" opacity=".5"/>
+<path d="M222,138 C224,104 236,78 258,64" fill="none" stroke="#1A2250" stroke-width="39" stroke-linecap="butt" stroke-linejoin="round"/><path d="M222,138 C224,104 236,78 258,64" fill="none" stroke="#4C62B0" stroke-width="34" stroke-linecap="butt" stroke-linejoin="round"/><path d="M222,138 C224,104 236,78 258,64" fill="none" stroke="#A9B9F0" stroke-width="9.5" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-6.1,-4.1)"/>
+<path d="M258,64 C286,50 318,52 338,60" fill="none" stroke="#1A2250" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/><path d="M258,64 C286,50 318,52 338,60" fill="none" stroke="#4C62B0" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M258,64 C286,50 318,52 338,60" fill="none" stroke="#A9B9F0" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-3.6,-2.4)"/><path d="M252,70 C236,58 214,56 196,58" fill="none" stroke="#1A2250" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M252,70 C236,58 214,56 196,58" fill="none" stroke="#4C62B0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M252,70 C236,58 214,56 196,58" fill="none" stroke="#A9B9F0" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.9,-1.9)"/>
+<path d="M264,98 Q300,84 316,104 Q318,124 296,132 Q272,132 262,118 Z" fill="url(#atrF)" stroke="#2A0610" stroke-width="2"/>
+<path d="M276,104 Q290,98 304,104 M278,116 Q292,110 306,116" fill="none" stroke="#6A1A28" stroke-width="1.5" opacity=".55"/>
+<clipPath id="clipF"><path d="M140,108 C102,120 70,150 72,200 C74,256 116,302 182,342 C216,362 250,374 286,362 C306,332 316,282 313,226 C310,166 292,118 250,104 C226,124 196,130 140,108 Z"/></clipPath><path d="M140,108 C102,120 70,150 72,200 C74,256 116,302 182,342 C216,362 250,374 286,362 C306,332 316,282 313,226 C310,166 292,118 250,104 C226,124 196,130 140,108 Z" fill="url(#bodyF)"/><g clip-path="url(#clipF)"><rect x="-50" y="-45" width="460" height="480" fill="url(#shadeF)"/><path d="M96,170 Q160,240 176,330" fill="none" stroke="#FFD9CC" stroke-width="2" opacity=".10" stroke-linecap="round"/><path d="M150,170 Q214,246 230,338" fill="none" stroke="#FFD9CC" stroke-width="2" opacity=".10" stroke-linecap="round"/><path d="M200,180 Q262,254 272,346" fill="none" stroke="#FFD9CC" stroke-width="2" opacity=".10" stroke-linecap="round"/><ellipse cx="132" cy="196" rx="46" ry="74" fill="#FFE6DC" opacity=".16" transform="rotate(-18 132 196)" filter="url(#blurF)"/><ellipse cx="118" cy="170" rx="10" ry="22" fill="#FFFFFF" opacity=".28" transform="rotate(-18 132 196)" filter="url(#blurF)"/><path d="M140,108 C102,120 70,150 72,200 C74,256 116,302 182,342 C216,362 250,374 286,362 C306,332 316,282 313,226 C310,166 292,118 250,104 C226,124 196,130 140,108 Z" fill="none" stroke="#2A0610" stroke-width="10" opacity=".5" filter="url(#rimF)"/></g><path d="M140,108 C102,120 70,150 72,200 C74,256 116,302 182,342 C216,362 250,374 286,362 C306,332 316,282 313,226 C310,166 292,118 250,104 C226,124 196,130 140,108 Z" fill="none" stroke="#2A0610" stroke-width="2"/>
+<g filter="url(#blurF)" opacity=".7" fill="none" stroke="#F4D58C" stroke-linecap="round">
+<path d="M228,114 Q244,200 282,350" stroke-width="15"/><path d="M152,112 Q92,168 92,225 Q110,280 160,318" stroke-width="13"/><path d="M228,112 Q270,108 300,132" stroke-width="11"/></g>
+<path d="M246,130 Q254,210 290,338" fill="none" stroke="#5468B8" stroke-width="2.6" opacity=".85"/>
+<path class="region" data-r="rv" d="M80,160 L140,118 L200,126 L214,200 L222,318 L172,326 L102,272 L76,210 Z"/>
+<path class="region" data-r="anterior" d="M214,124 L262,134 L298,250 L286,356 L242,334 L222,222 Z"/>
+<path class="region" data-r="septal" d="M220,120 L236,120 L252,240 L272,346 L252,342 L232,242 Z"/>
+<path class="region" data-r="lateral" d="M266,124 L304,124 L316,200 L310,272 L292,252 L276,162 Z"/>
+<path class="region" data-r="inferior" d="M118,298 L182,338 L286,362 L276,332 L192,312 L142,284 Z"/>
+<g fill="none" stroke="#3A0A12" stroke-linecap="round" opacity=".85"><path d="M196,112 L228,112" stroke-width="9"/><path d="M228,112 Q233,130 236,150" stroke-width="9"/><path d="M236,150 Q242,195 252,240" stroke-width="9"/><path d="M252,240 Q263,300 282,352" stroke-width="9"/><path d="M237,152 Q262,175 288,205" stroke-width="7"/><path d="M228,112 Q262,112 290,130" stroke-width="9"/><path d="M290,130 Q312,138 316,162" stroke-width="9"/><path d="M294,133 Q300,175 300,220" stroke-width="7"/><path d="M162,112 Q130,116 112,140" stroke-width="9"/><path d="M108,150 Q135,166 152,200" stroke-width="7"/><path d="M112,140 Q90,180 92,225" stroke-width="9"/><path d="M92,225 Q110,280 160,318" stroke-width="9"/></g>
+<g filter="url(#glowF)">
+<path class="art" data-a="lm" d="M196,112 L228,112"/>
+<path class="art" data-a="lad-prox" d="M228,112 Q233,130 236,150"/>
+<path class="art" data-a="lad-mid" d="M236,150 Q242,195 252,240"/>
+<path class="art" data-a="lad-dist" d="M252,240 Q263,300 282,352"/>
+<path class="art thin" data-a="d1" d="M237,152 Q262,175 288,205"/>
+<path class="art" data-a="lcx-prox" d="M228,112 Q262,112 290,130"/>
+<path class="art" data-a="lcx-dist" d="M290,130 Q312,138 316,162"/>
+<path class="art thin" data-a="om" d="M294,133 Q300,175 300,220"/>
+<path class="art" data-a="rca-prox" d="M162,112 Q130,116 112,140"/>
+<path class="art thin" data-a="rvm" d="M108,150 Q135,166 152,200"/>
+<path class="art" data-a="rca-mid" d="M112,140 Q90,180 92,225"/>
+<path class="art" data-a="rca-dist" d="M92,225 Q110,280 160,318"/>
+</g>
+<text x="256" y="236">LAD</text><text x="268" y="154">LCx</text><text x="52" y="228">RCA</text><text x="192" y="104">LM</text><text x="290" y="222">D1</text>
+<text class="cn" x="150" y="-14">主動脈</text><text class="cn" x="300" y="44">肺動脈</text><text class="cn" x="30" y="20">上腔靜脈</text>
+<text class="cn" x="22" y="128">右心房</text><text class="cn" x="318" y="94">左心耳</text><text class="cn" x="120" y="262">右心室</text><text class="cn" x="262" y="300">左心室</text>
+<g class="xmark" data-v="front"></g>
+</g></svg></div><div class="face rear"><svg viewBox="-50 -45 460 480" role="img" aria-label="心臟背面：後降支與後側分支"><defs>
+<radialGradient id="bodyB" cx="34%" cy="28%" r="85%"><stop offset="0" stop-color="#F08A78"/><stop offset=".25" stop-color="#D2504A"/><stop offset=".6" stop-color="#9C2633"/><stop offset="1" stop-color="#4A0E1C"/></radialGradient>
+<radialGradient id="atrB" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#F29A88"/><stop offset=".55" stop-color="#C04D4E"/><stop offset="1" stop-color="#6A1A28"/></radialGradient>
+<radialGradient id="shadeB" cx="70%" cy="88%" r="60%"><stop offset="0" stop-color="#22040C" stop-opacity=".75"/><stop offset="1" stop-color="#22040C" stop-opacity="0"/></radialGradient>
+<filter id="glowB" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="softB"><feGaussianBlur stdDeviation="8"/></filter>
+<filter id="blurB"><feGaussianBlur stdDeviation="3.2"/></filter>
+<filter id="rimB"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<ellipse cx="170" cy="372" rx="120" ry="18" fill="#000" opacity=".35" filter="url(#softB)"/>
+<g class="beat">
+<path d="M120,8 C150,-14 196,-12 222,12 L226,84" fill="none" stroke="#4A0D16" stroke-width="35" stroke-linecap="butt" stroke-linejoin="round"/><path d="M120,8 C150,-14 196,-12 222,12 L226,84" fill="none" stroke="#C8343C" stroke-width="30" stroke-linecap="butt" stroke-linejoin="round"/><path d="M120,8 C150,-14 196,-12 222,12 L226,84" fill="none" stroke="#FF9A8A" stroke-width="8.4" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-5.4,-3.6)"/>
+<path d="M262,4 L264,112" fill="none" stroke="#162048" stroke-width="31" stroke-linecap="butt" stroke-linejoin="round"/><path d="M262,4 L264,112" fill="none" stroke="#3E5299" stroke-width="26" stroke-linecap="butt" stroke-linejoin="round"/><path d="M262,4 L264,112" fill="none" stroke="#93A6E6" stroke-width="7.3" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-4.7,-3.1)"/><ellipse cx="262" cy="4" rx="13" ry="5" fill="#26346E" stroke="#162048" stroke-width="2"/>
+<path d="M258,262 L262,392" fill="none" stroke="#162048" stroke-width="29" stroke-linecap="butt" stroke-linejoin="round"/><path d="M258,262 L262,392" fill="none" stroke="#3E5299" stroke-width="24" stroke-linecap="butt" stroke-linejoin="round"/><path d="M258,262 L262,392" fill="none" stroke="#93A6E6" stroke-width="6.7" stroke-linecap="butt" stroke-linejoin="round" opacity=".55" transform="translate(-4.3,-2.9)"/>
+<path d="M120,84 L74,66" fill="none" stroke="#4A0D16" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M120,84 L74,66" fill="none" stroke="#C8343C" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M120,84 L74,66" fill="none" stroke="#FF9A8A" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.5,-1.7)"/><path d="M122,112 L76,112" fill="none" stroke="#4A0D16" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M122,112 L76,112" fill="none" stroke="#C8343C" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M122,112 L76,112" fill="none" stroke="#FF9A8A" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.5,-1.7)"/><path d="M224,84 L264,66" fill="none" stroke="#4A0D16" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M224,84 L264,66" fill="none" stroke="#C8343C" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M224,84 L264,66" fill="none" stroke="#FF9A8A" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.5,-1.7)"/><path d="M224,112 L262,116" fill="none" stroke="#4A0D16" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M224,112 L262,116" fill="none" stroke="#C8343C" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M224,112 L262,116" fill="none" stroke="#FF9A8A" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-2.5,-1.7)"/>
+<ellipse cx="172" cy="100" rx="66" ry="36" fill="url(#atrB)" stroke="#2A0610" stroke-width="2"/>
+<clipPath id="clipB"><path d="M220,85 C266,92 298,138 298,190 C298,250 250,300 180,340 C145,360 110,372 75,360 C55,330 45,280 48,225 C50,160 70,120 112,104 C140,128 196,128 220,85 Z"/></clipPath><path d="M220,85 C266,92 298,138 298,190 C298,250 250,300 180,340 C145,360 110,372 75,360 C55,330 45,280 48,225 C50,160 70,120 112,104 C140,128 196,128 220,85 Z" fill="url(#bodyB)"/><g clip-path="url(#clipB)"><rect x="-50" y="-45" width="460" height="480" fill="url(#shadeB)"/><path d="M264,160 Q200,236 182,330" fill="none" stroke="#FFD9CC" stroke-width="2" opacity=".10" stroke-linecap="round"/><path d="M220,168 Q156,244 142,334" fill="none" stroke="#FFD9CC" stroke-width="2" opacity=".10" stroke-linecap="round"/><path d="M170,176 Q110,250 98,340" fill="none" stroke="#FFD9CC" stroke-width="2" opacity=".10" stroke-linecap="round"/><ellipse cx="232" cy="186" rx="46" ry="74" fill="#FFE6DC" opacity=".16" transform="rotate(18 232 186)" filter="url(#blurB)"/><ellipse cx="218" cy="160" rx="10" ry="22" fill="#FFFFFF" opacity=".28" transform="rotate(18 232 186)" filter="url(#blurB)"/><path d="M220,85 C266,92 298,138 298,190 C298,250 250,300 180,340 C145,360 110,372 75,360 C55,330 45,280 48,225 C50,160 70,120 112,104 C140,128 196,128 220,85 Z" fill="none" stroke="#2A0610" stroke-width="10" opacity=".5" filter="url(#rimB)"/></g><path d="M220,85 C266,92 298,138 298,190 C298,250 250,300 180,340 C145,360 110,372 75,360 C55,330 45,280 48,225 C50,160 70,120 112,104 C140,128 196,128 220,85 Z" fill="none" stroke="#2A0610" stroke-width="2"/>
+<g filter="url(#blurB)" opacity=".7" fill="none" stroke="#F4D58C" stroke-linecap="round">
+<path d="M58,142 Q180,186 300,142" stroke-width="15"/><path d="M205,176 Q186,262 122,346" stroke-width="13"/></g>
+<path d="M70,152 Q180,190 290,150" fill="none" stroke="#162048" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M70,152 Q180,190 290,150" fill="none" stroke="#3E5299" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M70,152 Q180,190 290,150" fill="none" stroke="#93A6E6" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" opacity=".55" transform="translate(-1.4,-1.0)"/>
+<path class="region" data-r="b-posterior" d="M58,150 L150,174 L168,250 L120,340 L68,320 L50,230 Z"/>
+<path class="region" data-r="b-inferior" d="M150,180 L235,180 L250,262 L182,330 L118,348 L152,262 Z"/>
+<g fill="none" stroke="#3A0A12" stroke-linecap="round" opacity=".85"><path d="M58,140 Q100,162 150,172" stroke-width="9"/><path d="M98,158 Q92,220 108,284" stroke-width="7"/><path d="M300,140 Q255,166 205,174" stroke-width="9"/><path d="M205,174 Q186,262 122,346" stroke-width="9"/></g>
+<g filter="url(#glowB)">
+<path class="art" data-a="b-lcx" d="M58,140 Q100,162 150,172"/>
+<path class="art thin" data-a="b-pl" d="M98,158 Q92,220 108,284"/>
+<path class="art" data-a="b-rca" d="M300,140 Q255,166 205,174"/>
+<path class="art" data-a="b-pda" d="M205,174 Q186,262 122,346"/>
+</g>
+<text x="56" y="132">LCx</text><text x="66" y="254">PL</text><text x="276" y="132">RCA</text><text x="196" y="262">PDA</text>
+<text class="cn" x="144" y="104">左心房</text><text class="cn" x="200" y="206">冠狀竇</text><text class="cn" x="284" y="40">上腔靜脈</text>
+<text class="cn" x="284" y="320">下腔靜脈</text><text class="cn" x="22" y="56">肺靜脈</text><text class="cn" x="126" y="-26">主動脈</text>
+<g class="xmark" data-v="back"></g>
+</g></svg></div></div><span class="view-tag" id="viewtag">正面</span></div>
+        <div class="pointer"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M8 4 H36 L22 34 Z" fill="#E8B44E" stroke="#0D131E" stroke-width="2"/></svg></div>
+      </div>
+      <div class="dial-ctrl">
+        <button type="button" class="btn" id="left" aria-label="往左轉一格">↺ 上一個</button>
+        <button type="button" class="btn primary" id="spin">隨機轉</button>
+        <button type="button" class="btn" id="right" aria-label="往右轉一格">下一個 ↻</button>
+        <button type="button" class="btn" id="flip">翻面</button>
+      </div>
+      <p class="tip">可以直接拖曳轉盤，或用鍵盤 ← → 轉動、空白鍵隨機轉</p>
+    </section>
+
+    <section class="panel" id="info" aria-live="polite"></section>
+  </div>
+
+  <footer>示意圖，供教學使用；冠狀動脈分布有個人差異（右優勢或左優勢），實際判讀需結合臨床。依 2025 ACC/AHA ACS 指引：下壁梗塞加做 V4R，懷疑後壁加做 V7–V9。<div class="cc"><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="license noopener">CC BY-NC-SA 4.0</a><span>© 2026 曾妍鳳｜本作品採用創用 CC「姓名標示－非商業性－相同方式分享 4.0 國際」授權條款</span></div></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SECT = [
+    { id: "ext", name: "廣泛前壁", color: "#FF5A4A", artery: "近端左前降支（LAD）",
+      up: ["V1", "V2", "V3", "V4", "V5", "V6", "I", "aVL"], down: ["II", "III", "aVF"], other: [],
+      hot: ["lad-prox", "lad-mid", "lad-dist", "d1"], x: [231, 122], regions: ["anterior", "septal", "lateral"],
+      pearls: ["範圍最大，最容易心衰竭或心因性休克", "I、aVL 也上升，代表阻塞在第一對角支之前", "下壁的 ST 下降是對應性變化"] },
+    { id: "ant", name: "前壁", color: "#FF9F1C", artery: "左前降支（LAD）中段",
+      up: ["V1", "V2", "V3", "V4"], down: [], other: [],
+      hot: ["lad-mid", "lad-dist"], x: [240, 172], regions: ["anterior", "septal"],
+      pearls: ["ST 上升集中在 V1–V4，肢導程大致正常", "V1–V2 是中隔，V3–V4 是前壁", "之後可能出現 Q 波與 R 波遞增不良"] },
+    { id: "lat", name: "側壁", color: "#FFE14D", artery: "迴旋支（LCx）或對角支（D1）",
+      up: ["I", "aVL", "V5", "V6"], down: ["III", "aVF"], other: [],
+      hot: ["lcx-prox", "lcx-dist", "om", "d1", "b-lcx", "b-pl"], x: [252, 110], regions: ["lateral"],
+      pearls: ["LCx 阻塞在 12 導程上常不明顯，最常被漏看", "只有 I、aVL 上升是高側壁，常是 D1", "III 的 ST 下降常比 I、aVL 的上升更明顯"] },
+    { id: "post", name: "後壁", color: "#3DDC84", artery: "迴旋支或右冠狀動脈的後側分支",
+      up: ["V7", "V8", "V9"], down: [], other: ["V1", "V2", "V3"],
+      view: "back", hot: ["lcx-prox", "lcx-dist", "b-lcx", "b-pl"], x: null, xb: [118, 163], regions: ["b-posterior"],
+      pearls: ["V1–V3 水平 ST 下降、高 R 波，是後壁 STEMI 的鏡像", "加做 V7–V9：ST 上升 ≥ 0.5 mm 即可診斷", "只有 ST 下降不能打血栓溶解劑；真正的後壁 STEMI 是例外"] },
+    { id: "inf", name: "下壁", color: "#29B6F6", artery: "右冠狀動脈（RCA，多數）或迴旋支",
+      up: ["II", "III", "aVF"], down: ["I", "aVL"], other: [],
+      view: "back", hot: ["rca-mid", "rca-dist", "b-rca", "b-pda"], x: [97, 168], xb: null, note: "阻塞點在正面的 RCA 中段，翻到背面看受影響的下壁與 PDA", regions: ["inferior", "b-inferior"],
+      pearls: ["III 上升大於 II，且 I、aVL 下降 → 較支持 RCA", "II 上升 ≥ III、I／aVL 平或上升 → 較支持 LCx", "常合併心搏過緩或房室傳導阻滯"] },
+    { id: "rv", name: "右心室", color: "#A66BFF", artery: "近端右冠狀動脈（右心室支之前）",
+      up: ["V4R", "V1", "II", "III", "aVF"], down: ["I", "aVL"], other: [],
+      hot: ["rca-prox", "rvm", "rca-mid", "rca-dist", "b-rca", "b-pda"], x: [134, 119], regions: ["rv", "inferior", "b-inferior"],
+      pearls: ["下壁梗塞一定加做 V4R：上升 ≥ 1 mm 即為右心室梗塞", "低血壓、頸靜脈怒張、肺音清", "避免硝化甘油與利尿劑，低血壓時先輸液"] }
+  ];
+  var LEADS = ["I", "aVR", "V1", "V4", "II", "aVL", "V2", "V5", "III", "aVF", "V3", "V6"];
+  var EXTRA = ["V4R", "V7", "V8", "V9"];
+  var N = SECT.length, STEP = 360 / N;
+  var state = { rot: 0, mode: "teach", revealed: true, view: "front", lastIdx: -1, lastShow: null };
+
+  // ---------- 畫轉盤 ----------
+  function pol(r, deg) { var a = (deg - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; }
+  function arc(r0, r1, a0, a1) {
+    var p1 = pol(r1, a0), p2 = pol(r1, a1), p3 = pol(r0, a1), p4 = pol(r0, a0);
+    return "M" + p1 + " A" + r1 + "," + r1 + " 0 0 1 " + p2 + " L" + p3 + " A" + r0 + "," + r0 + " 0 0 0 " + p4 + " Z";
+  }
+  function leadText(s) {
+    var all = s.up.slice();
+    if (s.id === "post") return "V7–V9 上升";
+    if (s.id === "ext") return "V1–V6、I、aVL";
+    if (s.id === "ant") return "V1–V4";
+    if (s.id === "rv") return "V4R＋下壁";
+    return all.join("、");
+  }
+  var svg = document.getElementById("wsvg"), html = "";
+  SECT.forEach(function (s, i) {
+    var mid = i * STEP, a0 = mid - STEP / 2 + 0.5, a1 = mid + STEP / 2 - 0.5;
+    var pn = pol(258, mid), pl = pol(222, mid);
+    html += '<g class="sector" data-i="' + i + '"><path d="' + arc(172, 292, a0, a1) + '" fill="' + s.color + '"/>' +
+      '<text class="nm" text-anchor="middle" dominant-baseline="middle" transform="translate(' + pn[0].toFixed(1) + "," + pn[1].toFixed(1) + ") rotate(" + mid + ')">' + s.name + "</text>" +
+      '<text class="ld" text-anchor="middle" dominant-baseline="middle" transform="translate(' + pl[0].toFixed(1) + "," + pl[1].toFixed(1) + ") rotate(" + mid + ')">' + leadText(s) + "</text></g>";
+  });
+  for (var t = 0; t < 72; t++) {
+    var o = pol(296, t * 5), q = pol(t % 6 === 0 ? 286 : 291, t * 5);
+    html += '<line x1="' + o[0].toFixed(1) + '" y1="' + o[1].toFixed(1) + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '" stroke="#2A3854" stroke-width="1"/>';
+  }
+  svg.innerHTML = html;
+
+  var wheel = document.getElementById("wheel");
+  function idx() { return ((Math.round(-state.rot / STEP) % N) + N) % N; }
+  function applyRot(spinning) {
+    wheel.classList.toggle("spinning", !!spinning);
+    wheel.style.transform = "rotate(" + state.rot + "deg)";
+  }
+
+  // ---------- 右側資訊 ----------
+  function chips(list, s) {
+    return list.map(function (l) {
+      var c = s.up.indexOf(l) >= 0 ? "up" : s.down.indexOf(l) >= 0 ? "down" : s.other.indexOf(l) >= 0 ? "other" : "";
+      var mark = c === "up" ? " ↑" : c ? " ↓" : "";
+      return '<div class="chip ' + c + '"' + (c ? ' style="--c:' + s.color + '"' : "") + ">" + l + mark + "</div>";
+    }).join("");
+  }
+  function xSVG(c) {
+    if (!c) return "";
+    var cx = c[0], cy = c[1], d = 6;
+    return '<circle class="xh" cx="' + cx + '" cy="' + cy + '" r="12"/><line class="x" x1="' + (cx - d) + '" y1="' + (cy - d) + '" x2="' + (cx + d) + '" y2="' + (cy + d) + '"/><line class="x" x1="' + (cx + d) + '" y1="' + (cy - d) + '" x2="' + (cx - d) + '" y2="' + (cy + d) + '"/>';
+  }
+  function setView(v) {
+    state.view = v;
+    document.getElementById("flipper").classList.toggle("back", v === "back");
+    document.getElementById("viewtag").textContent = v === "back" ? "背面（下壁、後壁）" : "正面";
+  }
+  function renderHeart(s, show) {
+    document.querySelectorAll(".heart .art").forEach(function (p) { p.classList.toggle("hot", show && s.hot.indexOf(p.getAttribute("data-a")) >= 0); });
+    document.querySelectorAll(".heart [data-r]").forEach(function (r) { r.classList.toggle("on", show && s.regions.indexOf(r.getAttribute("data-r")) >= 0); });
+    document.querySelector('.xmark[data-v="front"]').innerHTML = show ? xSVG(s.x) : "";
+    document.querySelector('.xmark[data-v="back"]').innerHTML = show ? xSVG(s.xb) : "";
+  }
+  function render() {
+    var i = idx(), s = SECT[i], show = state.mode === "teach" || state.revealed;
+    document.querySelectorAll(".sector").forEach(function (g) {
+      var on = Number(g.getAttribute("data-i")) === i;
+      g.classList.toggle("on", on && show);
+      g.classList.toggle("dim", !on && show);
+    });
+    wheel.classList.toggle("hide-labels", !show);
+    renderHeart(s, show);
+    if (state.lastIdx !== i || state.lastShow !== show) { setView(show && s.view === "back" ? "back" : "front"); state.lastIdx = i; state.lastShow = show; }
+    var el = document.getElementById("info"), h = "";
+    if (show) {
+      h += '<p class="region-tag" style="color:' + s.color + '">梗塞部位</p><h2 class="region-name">' + s.name + '</h2><p class="artery" style="color:' + s.color + '">' + s.artery + "</p>" + (s.note ? '<p style="margin:-6px 0 10px;color:var(--muted);font-size:14px">' + s.note + "</p>" : "");
+    } else {
+      h += '<div class="cover"><b>看亮燈的導程，猜猜看</b>這是哪個部位？哪一條血管阻塞？</div>';
+    }
+    h += '<p class="sec-label">12 導程</p><div class="leads">' + chips(LEADS, s) + "</div>";
+    h += '<p class="sec-label">加做導程</p><div class="extra">' + chips(EXTRA, s) + "</div>";
+    h += '<div class="legend"><span><i style="background:' + s.color + '"></i>實心 ↑：ST 上升</span><span><i style="border:2px dashed ' + s.color + '"></i>虛線框 ↓：' + (s.other.length ? "水平下降＋高 R 波（鏡像）" : "對應性下降") + '</span></div><div class="legend"><span><i style="background:#FFF06A"></i>心臟圖：阻塞的血管</span><span><i style="background:#7B3FD0"></i>缺血範圍</span><span><i style="background:#FF2D55"></i>阻塞點</span></div>';
+    if (show) {
+      h += '<p class="sec-label">臨床重點</p><ul class="pearls">' + s.pearls.map(function (p) { return "<li>" + p + "</li>"; }).join("") + "</ul>";
+    } else {
+      h += '<div style="margin-top:16px;text-align:center"><button type="button" class="btn primary" id="reveal">揭曉答案</button></div>';
+    }
+    el.innerHTML = h;
+    var rv = document.getElementById("reveal");
+    if (rv) rv.addEventListener("click", function () { state.revealed = true; render(); });
+  }
+
+  // ---------- 操作 ----------
+  function turn(dir) { state.rot -= dir * STEP; if (state.mode === "quiz") state.revealed = false; applyRot(false); render(); }
+  function spin() {
+    var target = Math.floor(Math.random() * N);
+    var cur = idx();
+    var delta = ((target - cur) % N + N) % N;
+    if (delta === 0) delta = N;
+    state.rot -= 360 * 4 + delta * STEP;
+    if (state.mode === "quiz") state.revealed = false;
+    document.getElementById("spin").disabled = true;
+    applyRot(true);
+    setTimeout(function () { document.getElementById("spin").disabled = false; render(); }, 3250);
+    if (state.mode === "quiz") { wheel.classList.add("hide-labels"); }
+  }
+  document.getElementById("left").addEventListener("click", function () { turn(-1); });
+  document.getElementById("right").addEventListener("click", function () { turn(1); });
+  document.getElementById("spin").addEventListener("click", spin);
+  document.getElementById("flip").addEventListener("click", function () { setView(state.view === "back" ? "front" : "back"); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") turn(-1);
+    else if (e.key === "ArrowRight") turn(1);
+    else if (e.key === " " && e.target === document.body) { e.preventDefault(); spin(); }
+  });
+
+  // 拖曳
+  var dial = document.getElementById("dial"), drag = null;
+  function ang(e) { var r = dial.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; }
+  wheel.addEventListener("pointerdown", function (e) {
+    drag = { a: ang(e), rot: state.rot, moved: false };
+    wheel.classList.add("dragging"); wheel.setPointerCapture(e.pointerId);
+  });
+  wheel.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    var d = ang(e) - drag.a;
+    if (d > 180) d -= 360; if (d < -180) d += 360;
+    drag.a = ang(e); drag.rot += d; state.rot = drag.rot;
+    if (Math.abs(d) > 0.5) drag.moved = true;
+    wheel.style.transform = "rotate(" + state.rot + "deg)";
+  });
+  function endDrag(e) {
+    if (!drag) return;
+    wheel.classList.remove("dragging");
+    var moved = drag.moved;
+    drag = null;
+    state.rot = Math.round(state.rot / STEP) * STEP;
+    if (moved && state.mode === "quiz") state.revealed = false;
+    applyRot(false); render();
+  }
+  wheel.addEventListener("pointerup", endDrag);
+  wheel.addEventListener("pointercancel", endDrag);
+
+
+  applyRot(false);
+  render();
+})();
+</script>
+</body>
+</html>
